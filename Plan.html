@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Pagos Interactivo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .tab-button.active {
+            background-color: #3b82f6; /* bg-blue-600 */
+            color: white;
+        }
+        .modal {
+            transition: opacity 0.25s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-200 p-4 sm:p-6 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+
+        <header class="text-center mb-8">
+            <h1 class="text-3xl sm:text-4xl font-bold text-white">Dashboard de Control de Deudas</h1>
+            <p class="text-slate-400 mt-2">Centro de visibilidad y verificación de pagos.</p>
+        </header>
+
+        <nav class="flex justify-center bg-slate-800 rounded-lg p-2 mb-8">
+            <button id="btn-general" class="tab-button active w-1/2 sm:w-auto px-4 py-2 font-semibold rounded-md transition-colors duration-300">Vista General</button>
+            <button id="btn-recibo" class="tab-button w-1/2 sm:w-auto px-4 py-2 font-semibold rounded-md transition-colors duration-300">Recibos Mensuales</button>
+        </nav>
+
+        <main>
+            <section id="vista-general">
+                 <div class="space-y-8">
+                    <div class="bg-slate-800 rounded-xl p-6 shadow-lg">
+                        <h2 class="text-2xl font-bold text-white mb-4">🗓️ Pagos Quincenales</h2>
+                        <div id="tabla-quincenal-container" class="overflow-x-auto">
+                            </div>
+                    </div>
+                     <div class="bg-slate-800 rounded-xl p-6 shadow-lg">
+                        <h2 class="text-2xl font-bold text-white mb-4">🗓️ Pagos Fin de Mes</h2>
+                         <p class="text-center text-slate-400">El detalle de los préstamos se puede visualizar en la sección de Recibos Mensuales.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="recibos-mensuales" class="hidden">
+                 <div class="bg-slate-800 rounded-xl p-6 shadow-lg">
+                    <div class="flex items-center justify-between mb-6">
+                        <button id="prev-month" class="bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-4 rounded-lg transition-colors">&lt; Anterior</button>
+                        <h2 class="text-xl sm:text-2xl font-bold text-white text-center">Vista de Recibos</h2>
+                        <button id="next-month" class="bg-slate-700 hover:bg-slate-600 text-white font-bold py-2 px-4 rounded-lg transition-colors">Siguiente &gt;</button>
+                    </div>
+
+                    <div id="recibos-container" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        </div>
+                 </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="alert-modal" class="modal pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 opacity-0">
+        <div class="bg-slate-700 rounded-lg p-6 shadow-xl text-center">
+            <h3 class="text-lg font-bold text-white mb-2">Simulación de Notificación</h3>
+            <p class="text-slate-300 mb-4">En una aplicación real, se enviaría una alerta al acreedor.</p>
+            <button id="close-modal" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg">Entendido</button>
+        </div>
+    </div>
+
+
+    <script>
+        // --- NAVEGACIÓN PRINCIPAL ---
+        const btnGeneral = document.getElementById('btn-general');
+        const btnRecibo = document.getElementById('btn-recibo');
+        const vistaGeneral = document.getElementById('vista-general');
+        const recibosMensuales = document.getElementById('recibos-mensuales');
+
+        btnGeneral.addEventListener('click', () => {
+            vistaGeneral.classList.remove('hidden');
+            recibosMensuales.classList.add('hidden');
+            btnGeneral.classList.add('active');
+            btnRecibo.classList.remove('active');
+        });
+
+        btnRecibo.addEventListener('click', () => {
+            vistaGeneral.classList.add('hidden');
+            recibosMensuales.classList.remove('hidden');
+            btnGeneral.classList.remove('active');
+            btnRecibo.classList.add('active');
+        });
+
+        // --- LÓGICA DEL DASHBOARD DINÁMICO ---
+
+        // --- BASE DE DATOS INTERNA (CODIFICADA) ---
+        const deudasQuincenales = [
+            { nombre: '🚗 Carro', cuota: 1891.96, totalCuotas: 84, pagadasIniciales: 12 },
+            { nombre: '🧺 Lavandería', cuota: 281.61, totalCuotas: 36, pagadasIniciales: 12 },
+            { nombre: '✈️ Viaje Miami', cuota: 657.00, totalCuotas: 24, pagadasIniciales: 3 },
+            { nombre: '📺 Tele', cuota: 500.00, totalCuotas: 18, pagadasIniciales: 3 },
+            { nombre: '👔 Ropa y Abogado', cuota: 1000.00, totalCuotas: 9, pagadasIniciales: 5 },
+            { nombre: '💪 Gym', cuota: 525.00, totalCuotas: 12, pagadasIniciales: 11 },
+        ];
+        
+        const pagosFinDeMes = {
+            // Formato de la llave: 'mes-año' (mes es 0-indexed, Enero=0)
+            '6-2025': [{ nombre: '🅿️ Préstamo 1', monto: 8000.00, detalle: 'Cuota #1 de 4' }],
+            '7-2025': [{ nombre: '🅿️ Préstamo 1', monto: 4000.00, detalle: 'Cuota #2 de 4' }],
+            '8-2025': [{ nombre: '🅿️ Préstamo 1', monto: 4000.00, detalle: 'Cuota #3 de 4' }],
+            '9-2025': [{ nombre: '🅿️ Préstamo 1', monto: 4000.00, detalle: 'Cuota #4 de 4' }],
+            '3-2026': [{ nombre: '🅿️ Préstamo 2', monto: 5000.00, detalle: 'Cuota #1 de 12' }],
+            '4-2026': [{ nombre: '🅿️ Préstamo 2', monto: 5000.00, detalle: 'Cuota #2 de 12' }],
+            '5-2026': [{ nombre: '🅿️ Préstamo 2', monto: 20000.00, detalle: 'Cuota #4 de 12' }],
+            '6-2026': [{ nombre: '🅿️ Préstamo 2', monto: 5000.00, detalle: 'Cuota #5 de 12' }],
+            '7-2026': [{ nombre: '🅿️ Préstamo 2', monto: 5000.00, detalle: 'Cuota #6 de 12' }],
+            '8-2026': [{ nombre: '🅿️ Préstamo 2', monto: 5000.00, detalle: 'Cuota #7 de 12' }],
+            '9-2026': [{ nombre: '🅿️ Préstamo 2', monto: 5000.00, detalle: 'Cuota #8 de 12' }],
+            '10-2026':[{ nombre: '🅿️ Préstamo 2', monto: 20000.00, detalle: 'Cuota #9 de 12' }],
+            '0-2027': [{ nombre: '🅿️ Préstamo 2', monto: 5000.00, detalle: 'Cuota #10 de 12' }],
+            '1-2027': [{ nombre: '🅿️ Préstamo 2', monto: 5000.00, detalle: 'Cuota #11 de 12' }],
+            '2-2027': [{ nombre: '🅿️ Préstamo 2', monto: 5000.00, detalle: 'Cuota #12 de 12' }],
+        };
+
+        // --- ESTADO ACTUAL ---
+        // Se inicializa en Septiembre 2025
+        let currentDate = new Date('2025-09-01T00:00:00'); 
+
+        // --- ELEMENTOS DEL DOM ---
+        const prevMonthBtn = document.getElementById('prev-month');
+        const nextMonthBtn = document.getElementById('next-month');
+        const recibosContainer = document.getElementById('recibos-container');
+        const tablaQuincenalContainer = document.getElementById('tabla-quincenal-container');
+        const alertModal = document.getElementById('alert-modal');
+        const closeModalBtn = document.getElementById('close-modal');
+
+        // --- FUNCIONES ---
+        function formatCurrency(amount) {
+            return `Q ${amount.toFixed(2)}`;
+        }
+
+        function renderVistaGeneral() {
+            let tablaQuincenalHTML = `<table class="w-full text-left">
+                <thead class="text-slate-400 border-b border-slate-700">
+                    <tr>
+                        <th class="p-3">Deuda</th>
+                        <th class="p-3 text-center">Progreso</th>
+                        <th class="p-3 text-right">Valor Cuota (Q)</th>
+                        <th class="p-3 text-right">Fecha Final</th>
+                    </tr>
+                </thead>
+                <tbody>`;
+            
+            const colorClases = ['blue', 'green', 'purple', 'indigo', 'pink', 'orange', 'teal', 'yellow'];
+            deudasQuincenales.forEach((deuda, index) => {
+                const porcentaje = (deuda.pagadasIniciales / deuda.totalCuotas) * 100;
+                const mesesRestantes = deuda.totalCuotas - deuda.pagadasIniciales;
+                const fechaFinal = new Date('2025-08-01T00:00:00');
+                fechaFinal.setMonth(fechaFinal.getMonth() + mesesRestantes);
+                const fechaFinalStr = fechaFinal.toLocaleString('es-ES', { month: 'short', year: 'numeric' });
+                const color = colorClases[index % colorClases.length];
+
+                tablaQuincenalHTML += `
+                    <tr class="border-b border-slate-700">
+                        <td class="p-3 font-semibold">${deuda.nombre}</td>
+                        <td class="p-3">
+                            <div class="w-full bg-slate-600 rounded-full h-2.5">
+                                <div class="bg-${color}-500 h-2.5 rounded-full" style="width: ${porcentaje}%"></div>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-1 text-center">${deuda.pagadasIniciales} / ${deuda.totalCuotas}</p>
+                        </td>
+                        <td class="p-3 text-right font-mono">${deuda.cuota.toFixed(2)}</td>
+                        <td class="p-3 text-right text-slate-400 capitalize">${fechaFinalStr}</td>
+                    </tr>`;
+            });
+            tablaQuincenalHTML += `</tbody></table>`;
+            tablaQuincenalContainer.innerHTML = tablaQuincenalHTML;
+        }
+
+        function renderRecibos() {
+            recibosContainer.innerHTML = '';
+            let tempDate = new Date(currentDate); 
+
+            for (let i = 0; i < 3; i++) {
+                const month = tempDate.getMonth();
+                const year = tempDate.getFullYear();
+                const monthYearKey = `${month}-${year}`;
+                const monthName = tempDate.toLocaleString('es-ES', { month: 'long' });
+
+                let pagosQuincenalesHtml = '';
+                let subtotalQuincenal = 0;
+                const mesesDesdeInicio = (year - 2025) * 12 + (month - 8); 
+                
+                deudasQuincenales.forEach(deuda => {
+                    if (mesesDesdeInicio >= 0 && (deuda.pagadasIniciales + mesesDesdeInicio < deuda.totalCuotas)) {
+                        const cuotaActual = deuda.pagadasIniciales + mesesDesdeInicio + 1;
+                        const esUltimo = cuotaActual === deuda.totalCuotas;
+                        const detalleCuota = `Cuota #${cuotaActual} de ${deuda.totalCuotas}`;
+                        
+                        pagosQuincenalesHtml += `
+                         <div class="py-1">
+                            <div class="flex justify-between items-center">
+                                <span class="font-medium ${esUltimo ? 'text-orange-400' : ''}">${deuda.nombre} ${esUltimo ? '(🎉 ¡Último!)' : ''}</span>
+                                <span class="font-mono">${deuda.cuota.toFixed(2)}</span>
+                            </div>
+                            <p class="text-xs text-slate-400">${detalleCuota}</p>
+                         </div>`;
+                         subtotalQuincenal += deuda.cuota;
+                    }
+                });
+
+                let pagosFinDeMesHtml = '';
+                let subtotalFinDeMes = 0;
+                const pagosDelMes = pagosFinDeMes[monthYearKey] || [];
+                
+                pagosDelMes.forEach(pago => {
+                     pagosFinDeMesHtml += `
+                        <div class="py-1">
+                            <div class="flex justify-between items-center">
+                                <span class="font-medium">${pago.nombre}</span>
+                                <span class="font-mono">${pago.monto.toFixed(2)}</span>
+                            </div>
+                            <p class="text-xs text-slate-400">${pago.detalle}</p>
+                        </div>`;
+                     subtotalFinDeMes += pago.monto;
+                });
+                
+                const totalMes = subtotalQuincenal + subtotalFinDeMes;
+
+                const reciboHtml = `
+                    <div class="bg-slate-900 rounded-lg p-4 flex flex-col">
+                        <h3 class="text-lg font-bold mb-4 text-center text-blue-400 capitalize">${monthName} ${year}</h3>
+                        <div class="flex-grow space-y-4">
+                            ${subtotalQuincenal > 0 ? `
+                            <div>
+                                <h4 class="font-semibold mb-2">1️⃣ Pagos Quincenales</h4>
+                                <div class="space-y-1 text-sm mb-3">${pagosQuincenalesHtml}</div>
+                                <div class="border-t border-slate-700 pt-2 flex justify-between font-bold">
+                                    <span>Subtotal:</span><span class="font-mono">${formatCurrency(subtotalQuincenal)}</span>
+                                </div>
+                            </div>` : '<div class="text-center text-slate-500 text-sm py-4">No hay pagos quincenales este mes.</div>'}
+
+                            ${subtotalFinDeMes > 0 ? `
+                             <div>
+                                <h4 class="font-semibold mb-2">2️⃣ Pagos Fin de Mes</h4>
+                                <div class="space-y-1 text-sm mb-3">${pagosFinDeMesHtml}</div>
+                                <div class="border-t border-slate-700 pt-2 flex justify-between font-bold">
+                                    <span>Subtotal:</span><span class="font-mono">${formatCurrency(subtotalFinDeMes)}</span>
+                                </div>
+                            </div>` : '<div class="text-center text-slate-500 text-sm py-4">No hay pagos de fin de mes.</div>'}
+                        </div>
+                        <div class="mt-4 border-t-2 border-blue-500 pt-2 text-center">
+                           <p class="text-slate-400 text-sm">Total del Mes</p>
+                           <p class="text-xl font-bold text-white font-mono">${formatCurrency(totalMes)}</p>
+                           <button class="adjuntar-btn mt-3 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-2 rounded-lg transition-colors text-sm">
+                                Adjuntar Comprobantes
+                           </button>
+                        </div>
+                    </div>
+                `;
+                recibosContainer.innerHTML += reciboHtml;
+                tempDate.setMonth(tempDate.getMonth() + 1);
+            }
+        }
+        
+        // --- EVENT LISTENERS ---
+        prevMonthBtn.addEventListener('click', () => {
+            currentDate.setMonth(currentDate.getMonth() - 1);
+            renderRecibos();
+        });
+
+        nextMonthBtn.addEventListener('click', () => {
+            currentDate.setMonth(currentDate.getMonth() + 1);
+            renderRecibos();
+        });
+
+        recibosContainer.addEventListener('click', function(e) {
+            if (e.target && e.target.classList.contains('adjuntar-btn')) {
+                alertModal.classList.remove('opacity-0', 'pointer-events-none');
+            }
+        });
+        
+        closeModalBtn.addEventListener('click', () => {
+             alertModal.classList.add('opacity-0', 'pointer-events-none');
+        });
+
+        // --- INICIALIZACIÓN ---
+        function initializeDashboard() {
+            renderVistaGeneral();
+            renderRecibos();
+        }
+
+        initializeDashboard();
+    </script>
+</body>
+</html>
